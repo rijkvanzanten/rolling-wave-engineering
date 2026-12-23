@@ -29,7 +29,7 @@ description: Prepare and risk-check the next rolling-wave slice for implementati
 1. Choose the author.
    - Keep authorship in the main context for small or cohesive slices, familiar repository areas, and work where active conversation or prior project shaping already contains useful context.
    - Spawn one fresh planning author only when the main context is long or compacted, repository discovery is broad or unfamiliar, multiple plausible slice shapes need isolated investigation, or preserving main-context capacity materially helps later delivery.
-   - When using a planning author, spawn with no conversation history, `model="gpt-5.6-terra"`, and `reasoning_effort="medium"`.
+   - Spawn the planning author with `fork_turns="none"` and inherit the parent model and effort.
    - Give it the repository root, any user-named project or slice, and a terse brief containing only user-stated constraints that are not already recorded in project artifacts.
    - Do not pass exploratory chat, parent reasoning, recommendations, or raw repository findings.
    - Instruct it to use `$prepare-next-slice` in `author-only` mode, execute Author Phase steps 1-5, keep the selected slice `pending`, make no product-code changes, and return only:
@@ -37,7 +37,7 @@ description: Prepare and risk-check the next rolling-wave slice for implementati
      - `question`: one highest-leverage user question with evidence and a recommended answer
      - `blocked`: exact missing dependency or evidence
    - Keep the evidence index factual: paths, commands, observed symbols, dependency edges, and artifact references. Exclude rationale, confidence, recommendations, and suspected reviewer conclusions.
-   - Use a soft standard budget of about three minutes and twelve repository queries. Batch related reads and searches. On budget exhaustion, return `drafted`, `question`, or `blocked` instead of continuing broad exploration.
+   - Batch related searches. Stop when the contract is supported or a specific missing dependency or user decision prevents drafting.
    - If it returns `question`, relay that single question to the user, send the answer back to the same author, and continue until `drafted` or `blocked`.
    - When keeping authorship local, execute Author Phase steps 1-5 directly and produce the same `drafted`, `question`, or `blocked` result.
 2. After `drafted`, apply the preparation-review gate.
@@ -50,7 +50,7 @@ description: Prepare and risk-check the next rolling-wave slice for implementati
    - Send that redirected slice to the context that did not author it for independent review in `$grill-me` `prepare-review` mode.
    - Do not spawn a second author/reviewer pair. If redirected review finds another redirect, return `blocked` or `question` instead of starting an unbounded preparation chain.
 4. After required independent review returns `ready`, or after a justified skip, run Final Readiness in the main context.
-5. While agents run, wait in intervals up to 60 seconds and provide at most one useful status update per interval. Do not busy-poll or call `list_agents` unless an agent stays silent beyond its soft budget.
+5. Wait for results without busy-polling. Report material progress or blockers.
 6. If a required fresh-context reviewer is unavailable, run Independent Review inline. Disclose missing context separation.
 
 ### Author Phase
@@ -172,7 +172,7 @@ When invoked in `author-only` mode, execute only steps 1-5. Do not spawn another
 ### Independent Review
 
 6. When the preparation-review gate requires it, delegate the grill to one fresh-context subagent.
-   - Use `model="gpt-5.6-terra"` and `reasoning_effort="medium"` by default. Use `gpt-5.6-sol` only for security, data-loss, irreversible migration, or unresolved public-contract conflicts.
+   - Inherit the parent model and effort. Prioritize security, data loss, irreversible migrations and public contracts when relevant.
    - Spawn with no conversation history, such as `fork_turns="none"`. Give it the repository root, project path, selected slice path, immutable constraints, and the author's neutral evidence index.
    - Do not pass the draft author's rationale, recommendations, confidence, or a suspected answer. Objectivity depends on reconstructing conclusions from the artifact and repository.
    - Instruct it to use `$grill-me` in `prepare-review` mode on the selected slice contract, validate the highest-risk claims, edit the same slice artifact directly, avoid product-code changes, preserve `status: pending`, and return one of:
@@ -180,7 +180,7 @@ When invoked in `author-only` mode, execute only steps 1-5. Do not spawn another
      - `question`: one highest-leverage user question with evidence and a recommended answer
      - `blocked`: exact missing dependency or evidence
      - `redirect`: prerequisite or replacement slice path plus neutral evidence index
-   - Use a soft standard budget of about three minutes and twelve repository queries. Verify representative high-risk evidence instead of recreating every inventory. Inspect beyond the evidence index only when a material risk requires it.
+   - Verify representative high-risk claims. Expand discovery only to resolve material uncertainty.
    - Keep the same reviewer for follow-up turns. If it returns `question`, relay that single question to the user, then send the answer back to the reviewer. Continue until `ready`, `blocked`, or `redirect`.
    - Challenge reviewer findings when stronger repository evidence conflicts. Send the evidence back for reconciliation instead of silently overriding or blindly accepting the finding.
    - Do not add more reviewers by default. One independent pass provides the context separation without turning preparation into review theater.

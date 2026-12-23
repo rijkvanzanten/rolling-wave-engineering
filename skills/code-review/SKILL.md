@@ -7,16 +7,9 @@ description: Review local git changes before opening a PR or merging. First revi
 
 ## Overview
 
-Review local changes as a reviewer, not as an implementer. Prefer the smallest current review surface: local worktree changes first, then branch changes against a base branch only when the worktree has no tracked or untracked changes. When no base branch is named, use the Git Town parent branch before falling back to the default branch. Local worktree review includes staged tracked changes, unstaged tracked changes, and untracked files. Start with a local review pass, then use zero to three language/risk-specific subagents only when they are likely to improve review quality enough to justify the token cost. Do not run tests or linters unless the user explicitly changes the scope.
-
-Invoking this skill is permission to use review subagents when useful; it is not a requirement to spawn them. A local-only review is valid for small, obvious, low-risk, or already well-tested diffs.
+Review read-only. Start locally and delegate only when independent review would improve confidence. Default to lightweight review. For requested depth, inspect more source context before adding reviewers.
 
 ## Scope
-
-Determine review depth from the request:
-
-- Default to lightweight review.
-- Switch to in-depth review when the user explicitly asks for deeper review.
 
 Determine review range in this order:
 
@@ -31,58 +24,15 @@ git ls-files --others --exclude-standard
 ```
 
 2. If any staged tracked, unstaged tracked, or untracked files exist, review all of them as `local changes`.
-   - Include staged tracked changes from `git diff --cached -U10`.
-   - Include unstaged tracked changes from `git diff -U10`.
-   - Include untracked file contents by reading the files directly or producing a pseudo-diff against `/dev/null`.
-   - Do not exclude untracked files just because they are not staged.
-3. If there are no local tracked or untracked changes, review the current branch against the base branch named by the user.
-4. If the user did not name a base branch, resolve the current branch's parent with Git Town:
-
-```bash
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-BASE_BRANCH=$(git-town config get-parent "$CURRENT_BRANCH" 2>/dev/null || true)
-```
-
-5. If Git Town does not return a parent branch, fall back to `main`, then `origin/main`.
-
-For branch review, compute:
-
-```bash
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-BASE_BRANCH="${USER_BASE_BRANCH:-$(git-town config get-parent "$CURRENT_BRANCH" 2>/dev/null || true)}"
-if [ -z "$BASE_BRANCH" ]; then
-  BASE_BRANCH=main
-fi
-if ! git rev-parse --verify "$BASE_BRANCH" >/dev/null 2>&1 && git rev-parse --verify origin/main >/dev/null 2>&1; then
-  BASE_BRANCH=origin/main
-fi
-BASE=$(git merge-base HEAD "$BASE_BRANCH")
-git diff -U10 "$BASE"
-git diff --name-only "$BASE"
-```
-
-If the named base, Git Town parent, and fallback default branches cannot be resolved, stop and ask for a valid base branch.
+   - Read untracked file contents directly or compare them against `/dev/null`.
+3. With a clean worktree, use the requested base or, if unspecified, the Git Town parent (`git-town config get-parent "$(git rev-parse --abbrev-ref HEAD)"`), then `main`, then `origin/main`. If the requested base is invalid or no base resolves, ask for a valid base.
+4. For branch review, compute `BASE=$(git merge-base HEAD "$BASE_BRANCH")` with the resolved branch. Inspect `git diff -U10 "$BASE" HEAD` and `git diff --name-only "$BASE" HEAD`. Stop if the merge base cannot be determined.
 
 ## Workflow
 
-1. Check for staged tracked, unstaged tracked, and untracked files.
-2. If any local changes exist, build the review packet from the staged diff, unstaged diff, and untracked file contents. Do not include branch commits in this mode.
-3. If no local tracked or untracked changes exist, resolve the base branch from the user's request, or use `git-town config get-parent "$(git rev-parse --abbrev-ref HEAD)"` when no base is requested, then build the branch review diff from the merge base.
-4. In local changes mode, list untracked files with `git ls-files --others --exclude-standard` and include their contents in the review packet.
-5. Build a compact review scope:
-   - review mode: `local changes` or `branch`
-   - base branch and merge base, when in branch mode
-   - inferred intent in one sentence
-   - risk focus in one sentence
-   - changed file list
-   - untracked file list and confirmation that untracked file contents are included when in local changes mode
-6. Do a local review pass first. Read surrounding files only where needed to understand behavior, contracts, and tests.
-7. Decide whether subagents are worth it. Use zero to three reviewers based on the rubric below.
-8. If using subagents, send each a narrow packet with only the files, diff excerpts, contract context, and risk lens it needs. Launch multiple selected reviewers in parallel, collect outputs, and close each subagent once its result is captured.
-9. Validate or disprove returned findings against source before reporting.
-10. Produce findings with high confidence only.
-
-If subagents are unavailable, continue locally. Mention that only if it materially affects confidence or the user explicitly asked for subagents. For in-depth review, prefer more local source context before adding reviewers by default.
+1. Identify intent, changed files and material risks. Trace affected callers, contracts and tests locally.
+2. If useful and available, launch independent reviewers in parallel. Give each the relevant files, diff excerpts, contract, output requirements and one narrow focus. Continue locally if unavailable.
+3. Verify returned claims against source before reporting. Release reviewers when supported.
 
 ## Sub-Agent Selection
 
@@ -121,21 +71,21 @@ Fallback split when plugin agents are unavailable:
 - Contracts and data flow
 - Coverage and operational risk
 
-Each sub-agent should be told to report only high-confidence findings in its assigned lens and to skip style-only comments or speculative refactors. Keep prompts narrow; do not ask every reviewer to review the whole diff.
+For planning reviewers, include a `<review-context>` block with `Document type:` (requirements or plan) and `Origin:` (declared path or `none`). Accept their native reports and verify any candidate findings against the same evidence standard. Keep questions separate from defects.
 
-Require each sub-agent to return a compact structured shape:
+Require each code reviewer to return a compact structured shape:
 
 ```json
 {
   "reviewer": "agent-name",
   "findings": [
     {
-      "severity": "P1|P2|P3",
+      "severity": "P0|P1|P2|P3",
       "file": "path",
       "line": 42,
       "title": "short issue",
       "why": "why this matters",
-      "confidence": "high|medium",
+      "confidence": "high",
       "pre_existing": false
     }
   ],
@@ -146,25 +96,7 @@ Require each sub-agent to return a compact structured shape:
 
 ## Review Focus
 
-Prioritize:
-
-- Behavioral regressions
-- Incorrect edge-case handling
-- Broken assumptions across call sites or data flow
-- Missing validation, authorization, or error handling
-- State, caching, concurrency, or lifecycle bugs
-- Schema, API, and backward-compatibility risks
-- Missing or insufficient tests where the change meaningfully alters behavior
-
-Distribute those priorities through selected specialists instead of asking every agent to cover everything.
-
-Deprioritize:
-
-- Pure style nits
-- Speculative refactors
-- Comments about formatting unless they hide a real problem
-
-Do not invent issues to fill space. If no actionable findings are present, say so plainly and mention any residual uncertainty or testing gaps.
+Trace behavior changes through callers and data flow. Check edge cases, validation, authorization, errors, state, concurrency, compatibility and meaningful coverage gaps. Assign severity by demonstrated impact (P0 critical, P1 high, P2 moderate, P3 low). Treat unverified concerns as residual risks or testing gaps. Explain the missing evidence. Agreement alone does not confirm a defect.
 
 ## Output
 
@@ -179,16 +111,7 @@ After findings, include:
 - Open questions or assumptions, if any
 - Brief change summary only if useful
 
-Apply these filters before reporting:
-
-- Report only issues you would defend with high confidence.
-- Medium-confidence findings may be reported only if two reviewers independently flag the same issue or it is a possible P0/P1 class defect.
-- Skip low-signal nits unless the user asked for exhaustive review.
-- Prefer a smaller set of sharp findings over a broad, noisy list.
-- Treat findings as duplicates when they cite the same file, nearby lines within about 3 lines, and the same underlying failure. Merge them, keep the higher severity, and note both reviewers if useful.
-- Re-check any borderline finding against the source before surfacing it.
-- Before reporting, verify cited lines, calibrate severity, remove linter/formatter-only issues, and ensure every finding has a concrete failure mode.
-- Put pre-existing issues in a separate `Pre-existing` section and do not count them against the reviewed change.
+Report only verified, high-confidence findings with a concrete failure mode. Check line references, merge duplicates, skip style-only comments, and separate pre-existing issues under `Pre-existing`. If none remain, say so. Mention material residual risks and testing gaps separately.
 
 State the review mode explicitly: `local changes` or `branch changes against <base>`.
 If untracked files exist in local changes mode, include them in a `Coverage / Scope` note and state that their contents were reviewed.

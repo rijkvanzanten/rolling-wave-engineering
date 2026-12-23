@@ -23,8 +23,8 @@ Find root causes, then fix them. This skill investigates bugs systematically —
 | 0 | Triage | Parse input, fetch issue if referenced, proceed to investigation |
 | 1 | Investigate | Reproduce the bug, trace the code path |
 | 2 | Root Cause | Form hypotheses with predictions for uncertain links, test them, **causal chain gate**, smart escalation |
-| 3 | Fix | Only if user chose to fix. Test-first fix with workspace safety checks |
-| 4 | Handoff | Structured summary, then prompt the user for the next action |
+| 3 | Fix | When a fix is authorized. Test-first fix with workspace safety checks |
+| 4 | Handoff | Report diagnosis, changes and verification |
 
 Beyond the trivial-bug fast-path in Phase 0, no further phase skipping — complex bugs simply spend more time in each phase naturally. No further complexity tiers.
 
@@ -42,7 +42,7 @@ Read the full conversation — the original description AND every comment, with 
 
 **Everything else** (stack traces, test paths, error messages, descriptions of broken behavior): the problem statement is the input itself.
 
-**Trivial-bug fast-path:** Once the problem is clear, decide whether the framework is needed at all. If the cause is immediately readable from the input (single-file typo, missing import, obvious null deref or off-by-one with a one-line fix) and verification doesn't require deep tracing, present the cause and the proposed one-line fix and run Phase 2's **Fix it now / Diagnosis only** user-choice gate before editing — the fast-path saves investigation ceremony, not the user's choice over whether to apply a fix. If the user picks fix, run Phase 3's **Workspace and branch check** (uncommitted-work confirmation and default-branch branch-creation prompt), apply the fix, leave a one-line note explaining the cause, and skip to Phase 4's structured summary. If diagnosis only, write the summary and stop. When in doubt, run the full framework; getting the wrong root cause costs more than the few minutes of ceremony.
+**Trivial-bug fast-path:** For an obvious one-line cause, confirm it against the source and apply Phase 2's scope rules. For an authorized fix, check the workspace, make the correction and rerun the original failing scenario. Report the result in Phase 4.
 
 **Otherwise**, proceed to Phase 1.
 
@@ -51,7 +51,7 @@ Read the full conversation — the original description AND every comment, with 
 - Only ask when a genuine ambiguity blocks investigation and cannot be resolved by reading code or running tests
 - When asking, ask one specific question
 
-**Prior-attempt awareness:** If the user indicates prior failed attempts ("I've been trying", "keeps failing", "stuck"), ask what they have already tried before investigating. This avoids repeating failed approaches and is one of the few cases where asking first is the right call.
+Use any reported prior attempts to avoid repeating failed approaches. Ask for details only when they affect the next probe.
 
 ---
 
@@ -65,7 +65,7 @@ Confirm the bug exists and understand its behavior. Run the test, trigger the er
 - **Manual setup required:** If reproduction needs specific conditions the agent cannot create alone (data states, user roles, external services, environment config), document the exact setup steps and guide the user through them. Clear step-by-step instructions save significant time even when the process is fully manual.
 - **Does not reproduce after 2-3 attempts:** Read `references/investigation-techniques.md` for intermittent-bug techniques.
 - **Cannot reproduce at all in this environment:** Document what was tried and what conditions appear to be missing.
-- **Writing the reproduction test:** If the project has testing-conventions guidance — a dedicated testing skill, an `AGENTS.md`/`CLAUDE.md` testing section, or a clear style across existing tests — apply it when authoring the failing test. Otherwise write a minimal isolated test that fails on the current bug and passes once the corrected behavior lands; name it descriptively so the failure message itself explains the bug.
+- **Writing the reproduction test:** For diagnosis-only or unclear scope, use existing checks or a temporary reproduction outside the project. When a fix is authorized, check workspace and branch before editing. For authorized edits, if the project has testing-conventions guidance — a dedicated testing skill, an `AGENTS.md`/`CLAUDE.md` testing section, or a clear style across existing tests — apply it when authoring the failing test. Otherwise write a minimal isolated test that fails on the current bug and passes once the corrected behavior lands; name it descriptively so the failure message itself explains the bug.
 
 #### 1.2 Verify environment sanity
 
@@ -131,25 +131,12 @@ Before forming a new hypothesis, review what has already been ruled out and why.
 
 *Reminder: if a prediction was wrong but the fix appears to work, you found a symptom. The real cause is still active.*
 
-#### Present findings
+#### Decide whether to fix
 
-Once the root cause is confirmed, present:
-- The root cause (causal chain summary with file:line references)
-- The proposed fix and which files would change
-- Which tests to add or modify to prevent recurrence (specific test file, test case description, what the assertion should verify)
-- Whether existing tests should have caught this and why they did not
-
-Then offer next steps.
-
-Use the platform's blocking question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex, `ask_user` in Gemini, `ask_user` in Pi (requires the `pi-ask-user` extension)). In Claude Code, call `ToolSearch` with `select:AskUserQuestion` first if its schema isn't loaded — a pending schema load is not a reason to fall back. Fall back to numbered options in chat only when no blocking tool exists in the harness or the call errors (e.g., Codex edit modes). Never silently skip the question.
-
-Options to offer:
-
-1. **Fix it now** — proceed to Phase 3
-2. **Diagnosis only — I'll take it from here** — skip the fix, proceed to Phase 4's summary, and end the skill
-3. **Rethink the design** — only when the root cause reveals a design problem (see below). For rolling-wave projects, route to `shape-project` for project-level design or `prepare-next-slice` for slice-level design.
-
-Do not assume the user wants action right now. The test recommendations are part of the diagnosis regardless of which path is chosen.
+- If the user requested a fix and the correction is within scope, proceed to Phase 3 without asking again.
+- For diagnosis only, skip to Phase 4. Include a proposed correction and regression test.
+- If edit intent is unclear, explain the cause, affected files and proposed verification. Ask whether to apply the fix.
+- If the correction needs a material design decision, explain the tradeoff and ask before changing behavior. Use `shape-project` for project direction or `prepare-next-slice` for a slice contract when appropriate.
 
 **When to suggest brainstorm:** Only when investigation reveals the bug cannot be properly fixed within the current design — the design itself needs to change. Concrete signals observable during debugging:
 
@@ -170,9 +157,7 @@ If 2-3 hypotheses are exhausted without confirmation, diagnose why:
 | Works locally, fails in CI/prod | Environment problem | Focus on env differences, config, dependencies, timing |
 | Fix works but prediction was wrong | Symptom fix, not root cause | The real cause is still active — keep investigating |
 
-**Parallel investigation option:** When hypotheses are evidence-bottlenecked across clearly independent subsystems, dispatch read-only sub-agents in parallel, each with an explicit hypothesis and structured evidence-return format. No code edits by sub-agents, and skip this when hypotheses depend on each other's outcomes. After collecting each sub-agent result, close that sub-agent once no further input is needed; waiting for completion is not cleanup. If the platform does not support parallel sub-agent dispatch, run the same hypothesis probes sequentially in ranked-likelihood order instead — the parallelism is a latency optimization, not a correctness requirement.
-
-Present the diagnosis to the user before proceeding.
+**Parallel investigation option:** For independent hypotheses, use read-only subagents when useful and available. Give each a specific hypothesis and request evidence. Collect results and close agents if supported. Otherwise investigate sequentially.
 
 ---
 
@@ -180,12 +165,7 @@ Present the diagnosis to the user before proceeding.
 
 *Reminder: one change at a time. If you are changing multiple things, stop.*
 
-If the user chose "Diagnosis only" at the end of Phase 2, skip this phase and go straight to Phase 4 for the summary — the skill's job was the diagnosis. If they chose "Rethink the design", stop after the summary and tell the user which rolling-wave shaping/preparation skill should pick it up.
-
-**Workspace and branch check:** Before editing files:
-
-- Check for uncommitted changes (`git status`). If the user has unstaged work in files that need modification, confirm before editing — do not overwrite in-progress changes.
-- If the current branch is the default branch, ask whether to create a feature branch first using the platform's blocking question tool (see Phase 2 for the per-platform names). To detect the default branch, compare against `main`, `master`, or the value of `git rev-parse --abbrev-ref origin/HEAD` with its `origin/` prefix stripped (the raw output is `origin/<name>`, so an unstripped comparison will never match the local branch name). Default to creating one; derive a name from the bug and run `git checkout -b <name>`. On any other branch, proceed.
+**Workspace and branch check:** Check `git status` and the intended branch. Preserve existing changes. Follow the user's branch instructions and repository conventions. Ask only when the target is ambiguous or edits would conflict with existing work.
 
 **Test-first:**
 1. Write a failing test that captures the bug (or use the existing failing test)
@@ -208,31 +188,7 @@ Analyze how this was introduced and what allowed it to survive. Note any systemi
 
 ### Phase 4: Handoff
 
-**Structured summary** — always write this first:
-
-```
-## Debug Summary
-**Problem**: [What was broken]
-**Root Cause**: [Full causal chain, with file:line references]
-**Recommended Tests**: [Tests to add/modify to prevent recurrence, with specific file and assertion guidance]
-**Fix**: [What was changed — or "diagnosis only" if Phase 3 was skipped]
-**Prevention**: [Test coverage added; defense-in-depth if applicable]
-**Confidence**: [High/Medium/Low]
-```
-
-**If Phase 3 was skipped** (user chose "Diagnosis only" in Phase 2), stop after the summary — the user already told you they were taking it from here. Do not prompt.
-
-**If Phase 3 ran**, the next move depends on whether the skill created the branch in Phase 3.
-
-#### Ask the user for the next step
-
-Use the platform's blocking question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex, `ask_user` in Gemini, `ask_user` in Pi (requires the `pi-ask-user` extension)). In Claude Code, call `ToolSearch` with `select:AskUserQuestion` first if its schema isn't loaded — a pending schema load is not a reason to fall back. Fall back to numbered options in chat only when no blocking tool exists in the harness or the call errors. Never end the phase without collecting a response.
-
-Options:
-
-1. **Review the fix** — run the harness's lightweight review tool or `code-review` if available
-2. **Commit / open a PR** — use the user's normal commit or PR workflow
-3. **Stop here** — user takes it from there
+Summarize the cause with source references, what changed or remains proposed, and verification results including any unverified assumptions. Mention missing regression coverage when relevant. For diagnosis only, stop here. After a fix, carry out any requested follow-up without requiring a next-action choice.
 
 #### After a fix is complete: consider offering learning capture
 
@@ -242,4 +198,4 @@ Most bugs are localized mechanical fixes (typo, missed null check, missing impor
 - **Offer neutrally** when the lesson can be stated in one sentence — e.g., "X.foo() returns T | undefined when Y, not just T", or "the diagnostic path was non-obvious and worth recording." If you cannot articulate the lesson, skip rather than offer.
 - **Lean into the offer** when the pattern appears in 3+ locations OR the root cause reveals a wrong assumption about a shared dependency, framework, or convention that other code is likely to repeat.
 
-When offering, use the blocking question tool described above. If the user accepts, write the learning into the project's durable learning location if one exists, or into the active rolling-wave project/slice notes when this bug belongs to a rolling-wave slice.
+When offering, ask once without blocking completion of the fix. If the user accepts, write the learning into the project's durable learning location if one exists, or into the active rolling-wave project/slice notes when this bug belongs to a rolling-wave slice.

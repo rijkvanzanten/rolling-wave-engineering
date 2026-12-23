@@ -12,7 +12,7 @@ A slice is one bounded human review decision, not one commit or the smallest ind
 - Main-local slice preparation by default, with fresh authorship or independent grilling only when context size, uncertainty, or semantic risk warrants the handoff
 - Execution-fit calls that identify whether a slice or chunk is better suited for agent work, human work, either, or a hybrid handoff
 - Exploratory implementation first, with broad test coverage saved for a final testing/validation slice
-- Main-local implementation for cohesive work, conditional Terra workers for parallel or large isolated work, plus mandatory fresh-context finalization
+- Main-local implementation for cohesive work, conditional workers inheriting the parent model for parallel or large isolated work, plus mandatory fresh-context finalization
 - Slice completion that records learnings, risks, and reviewer notes before moving on
 - Supporting passes for local code review, simplification, debugging, and PR descriptions
 

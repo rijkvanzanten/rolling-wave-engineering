@@ -28,8 +28,8 @@ description: Finalize an implemented rolling-wave slice for user review. Use whe
 ## Workflow
 
 1. Resolve the project and slice.
-   - Prefer the single slice with status `ready for review`; otherwise use the single slice with status `in review`.
-   - If multiple candidates exist, ask which one to finalize.
+   - Honor the explicit slice or delivery handoff when eligible. Otherwise prefer the single slice with status `ready for review`; otherwise use the single slice with status `in review`.
+   - If multiple candidates remain plausible, ask which one to finalize.
    - If only `in progress` implementation exists, stop and route back to `implement-slice`; active implementation is not ready for finalization.
    - If no implemented candidate exists, stop and route to `implement-slice`.
    - Read the slice file first, especially `Original Slice Contract`, expected intermediate state, implementation notes, test backlog, prior review notes, and child-project completion condition.
@@ -45,7 +45,7 @@ description: Finalize an implemented rolling-wave slice for user review. Use whe
    - Build the mutable review surface once in one batched snapshot: live `HEAD`, changed paths, diff stat, staged changes, unstaged changes, untracked paths, and worktree status.
    - Review the current branch state as a whole against the target branch. Include committed branch changes plus local staged, unstaged, and untracked files.
    - Do not assume one branch equals one slice. Previous slices or unrelated branch work matter only when they break the current contract, obscure review, introduce project risk, or contradict expected intermediate state.
-   - Reuse prior verification results and a recent `code-review` or finalization pass only when current `HEAD`, changed paths, and worktree state still match their recorded review surface. Re-review changed or unresolved areas instead of repeating identical broad passes.
+   - Reuse prior checks only after reproducing the fingerprint in `../implement-slice/references/implementation-handoff.md` and confirming the relevant environment and commands still apply. HEAD, path lists and Git status alone cannot prove unchanged contents. Rerun affected checks on missing, incomplete or changed evidence. Reuse review conclusions only for identical scope, base, contract and content.
 
 3. Mark or keep the slice `in review`.
    - Set slice status and matching `project.md` roadmap row to `in review` before review work.
@@ -63,15 +63,15 @@ description: Finalize an implemented rolling-wave slice for user review. Use whe
      2. review every non-move edit and declared mechanical exception
      3. independently rerun the contract's shared stale-reference, import-boundary, or equivalent mechanical proof
      4. compare results to every applicable behavior and acceptance row
-   - Keep the mechanical fast path to a soft budget of about one minute and six repository queries. Do not rediscover already inventoried consumers or rerun unrelated broad checks when the fingerprint matches and the focused proof passes.
-   - Fall back to the normal focused review when the fingerprint differs, proof fails, behavior changed, or concrete uncertainty remains.
+   - Do not rediscover already inventoried consumers or rerun unrelated broad checks when the fingerprint matches and the focused proof passes.
+   - Fall back to the normal focused review when the fingerprint is missing, incomplete or differs, proof fails, behavior changed, or concrete uncertainty remains.
    - Use one reviewer only when the local pass leaves concrete uncertainty, one dominant specialist risk needs independent attention, or a prior finding remains unresolved.
    - Use two or three only for high semantic complexity, multiple independent high-risk areas, unresolved conflicting evidence, or explicit adversarial review.
    - File count, diff size, or language match alone do not justify an additional reviewer.
    - Select reviewer focus by risk: correctness, testing, security, API contract, reliability, maintainability, adversarial, or available language/framework reviewer.
    - Spawn direct reviewer agent types for the selected focus; do not ask a generic subagent to invoke the full `code-review` skill.
    - Spawn reviewers together when independent. Give each target branch, changed files, relevant contract rows, implementation notes, and one narrow focus.
-   - Close every reviewer after capturing output.
+   - If supported, close every reviewer after capturing output.
    - Do not report a reviewer claim as confirmed until local evidence shows the behavior, contract mismatch, regression, or meaningful risk is real.
 
 5. Classify each confirmed finding.
@@ -91,7 +91,7 @@ description: Finalize an implemented rolling-wave slice for user review. Use whe
    - Fix every confirmed `required fix` before another broad pass.
    - Use the smallest change that satisfies the contract. Prefer existing patterns, direct wiring, deletion, and current dependencies.
    - Use zero to three implementation subagents only when fixes have disjoint ownership or specialist value. Keep tightly coupled fixes local.
-   - Tell fix subagents their exact finding, owned files or responsibility, contract evidence, verification focus, and scope boundary. Close them after results are integrated.
+   - Tell fix subagents their exact finding, owned files or responsibility, contract evidence, verification focus, and scope boundary. Close them after integration if supported.
    - Do not add broad test coverage unless the current slice is the final testing/validation slice. Run relevant existing checks and add only tests required by this slice's contract or needed to prevent a confirmed regression.
    - Record changed files, verification, accepted failures, discarded reviewer claims, and final-test backlog in the dated review pass.
    - Update `project.md` only for material risks, approved shape changes, cross-slice decisions, review notes useful outside the slice, or roadmap pressure.
@@ -113,12 +113,8 @@ description: Finalize an implemented rolling-wave slice for user review. Use whe
 
 ## Completion
 
-Report only resolved findings and unresolved accepted gaps or risks. Do not include a good-news summary or successful-check summary.
+Report blockers and pending decisions explicitly. Otherwise report resolved findings and accepted gaps or risks, including those that required no fix. Omit routine success summaries.
 
-If no fixes were needed, respond exactly:
-
-```text
-No findings.
-```
+For standalone finalization, respond exactly `No findings.` only after a completed pass with no fixes, gaps or remaining risks. When delegated by `deliver-slice`, always return the requested handoff fields, including status and changed files. Use `No findings.` in the findings field under the same conditions.
 
 Leave marking `done`, completion learnings, next-slice selection, and roadmap checklist to `complete-slice`.

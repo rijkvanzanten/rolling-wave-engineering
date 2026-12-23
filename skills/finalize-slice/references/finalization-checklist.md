@@ -15,7 +15,7 @@ Check:
 - Child-project completion condition is met when applicable.
 - New project-level risks and future-slice discoveries are recorded without expanding current slice.
 
-Mechanical fast path when contract, fingerprint, and live surface match:
+Mechanical fast path when contract, reproduced content fingerprint, and live surface match:
 
 - Inspect rename-detected moves separately from non-move edits.
 - Review every declared mechanical exception.

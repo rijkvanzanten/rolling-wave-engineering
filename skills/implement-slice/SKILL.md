@@ -1,6 +1,6 @@
 ---
 name: implement-slice
-description: Implement a ready rolling-wave slice without locking it down with broad tests yet. Use when the user explicitly wants to code the current docs/rolling-wave/{project}/slices/NNN-slug.md slice, mark it in progress while working, implement small or cohesive work in the main context by default, use one to three gpt-5.6-terra workers only for genuine parallel chunks or large discovery/mechanical work where delegation pays for its handoff cost, pause or hand off chunks marked human-fit when appropriate, record implementation notes and final-test backlog, preserve the original slice contract, and mark completed implementation ready for review.
+description: Implement a ready rolling-wave slice without locking it down with broad tests yet. Use when the user explicitly wants to code the current docs/rolling-wave/{project}/slices/NNN-slug.md slice, mark it in progress while working, implement small or cohesive work in the main context by default, use one to three workers only for genuine parallel chunks or large discovery/mechanical work where delegation pays for its handoff cost, pause or hand off chunks marked human-fit when appropriate, record implementation notes and final-test backlog, preserve the original slice contract, and mark completed implementation ready for review.
 ---
 
 # Implement Slice
@@ -21,7 +21,7 @@ description: Implement a ready rolling-wave slice without locking it down with b
 - Keep implementation within one bounded review decision. Related or mechanically identical changes may span domains, files, commits, and independently executable chunks when the prepared review question and verification strategy cover them.
 - Choose delegation by net operating cost. Small, cohesive, serial work stays in the main context; workers serve genuine parallelism, large mechanical batches, broad isolated discovery, or specialist ownership.
 - Invoking this skill is the explicit request to implement the slice using the workflow below, including implementation subagents when the execution shape calls for them.
-- Keep contract resolution, project-shape decisions, cross-chunk integration, and final status ownership in the root agent. Terra workers own implementation chunks.
+- Keep contract resolution, project-shape decisions, cross-chunk integration, and final status ownership in the root agent. Workers own implementation chunks.
 - Slice/project artifacts are agent state. Record implementation notes as terse table rows or `key: value` bullets; avoid narrative handoff prose unless it captures a decision-critical reason.
 
 ## Workflow
@@ -69,7 +69,7 @@ description: Implement a ready rolling-wave slice without locking it down with b
 
    If the slice has no usable chunks, keep small or cohesive serial implementation in the main context.
 
-   Use one to three Terra implementation workers only when:
+   Use one to three implementation workers only when:
    - two or more disjoint chunks can make useful progress concurrently
    - one large mechanical batch has a finite inventory and deterministic proof, and isolating its edits materially reduces main-context load
    - broad repository discovery can run independently while the main context performs non-overlapping critical-path work
@@ -80,15 +80,15 @@ description: Implement a ready rolling-wave slice without locking it down with b
    Keep agent-fit implementation local only when one of these is true:
    - the slice is small, cohesive, or serial and delegation startup, handoff, and repository reload would likely cost more than direct implementation
    - all remaining chunks are marked `human` and the user chooses to do them by hand
-   - Terra workers are unavailable in the current environment
+   - workers are unavailable in the current environment
    - repository instructions explicitly prohibit subagent dispatch
    - the next action is an urgent blocker that must be done before any useful parallel work exists
 
    If keeping work local or pausing for human work, write the reason into `Implementation Notes` before editing product code. Main-local implementation must satisfy the same completion gate required of workers.
-   If the platform rejects a Terra worker, do not silently substitute another model. Continue locally only after recording that platform blocker in the implementation notes and final response.
+   If delegation fails, continue locally where possible and record material limitations.
 
    When delegating:
-   - Spawn with agent type `worker`, model `gpt-5.6-terra`, and `fork_turns: "none"`.
+   - Spawn with agent type `worker`, the inherited parent model, and `fork_turns: "none"`.
    - Pass a self-contained task packet: project and slice paths, exact chunk contract, owned files/modules/responsibilities, dependencies, scope boundaries, final-test backlog focus, and review focus.
    - Assign disjoint ownership with explicit files, modules, or responsibilities.
    - Tell each subagent it is not alone in the codebase.
@@ -103,7 +103,7 @@ description: Implement a ready rolling-wave slice without locking it down with b
      - fix any in-contract mismatch in the same worker turn, then rerun the failed proof
    - Require exact completion-gate commands and results in the worker return. A worker must report `partially completed` instead of leaving an obvious contract mismatch for root integration or finalization.
    - Keep root work to orchestration, integration, conflict resolution, and non-overlapping critical-path preparation. Do not duplicate worker implementation.
-   - After each subagent result is captured and no further input is needed, close that subagent. `wait_agent` does not close it automatically.
+   - After each subagent result is captured and no further input is needed, close that subagent if supported.
 
    For main-local implementation, run the same completion gate before reporting completion: map applicable contract rows, execute declared mechanical proof, inspect moved sources and import boundaries, fix in-contract mismatches, and record exact commands and results.
 
@@ -134,7 +134,7 @@ description: Implement a ready rolling-wave slice without locking it down with b
    - Use `references/implementation-handoff.md` for the note format. Resolve this path relative to this `implement-slice` skill directory, not `rolling-wave-common`.
    - Update the slice `Implementation Notes` section with execution shape, human-fit pauses or handoffs, delegation/local-only reason, ownership, changed files, commands run, accepted validation failures, final-test backlog, known risks, deviations, and review focus.
    - Include what was deliberately skipped or simplified under the minimum-implementation decision, plus any upgrade trigger.
-   - Record a compact verification fingerprint: changed paths or owned surface, exact completion-gate commands and results, and current `HEAD`. This is evidence for finalization reuse, not an implementation conclusion.
+   - Record the exact completion-gate commands and results. For reuse, capture the verification fingerprint described in `references/implementation-handoff.md` when checks run. Otherwise mark results for recheck.
    - Preserve the artifact's compact structure. Prefer appending one dated row plus short keyed details over adding paragraphs.
    - Update `project.md` only for cross-slice decisions, new risks, or roadmap pressure.
 

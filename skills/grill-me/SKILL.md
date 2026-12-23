@@ -57,7 +57,7 @@ Use this bounded mode only when `prepare-next-slice` explicitly requests `prepar
 - Read the slice, parent project, direct dependencies, and supplied neutral evidence index first.
 - Check behavior and scope, dependency order, user-facing or irreversible decisions, review coherence, safe deferrals, and one credible failure mode.
 - Validate representative high-risk claims. Do not recreate exhaustive consumer, import, generated-registration, or dependency inventories unless implementation requires an exact finite list.
-- Use a soft budget of about three minutes and twelve repository queries. Batch searches. When the budget is exhausted, return the highest-leverage `question`, `blocked`, or `redirect` instead of continuing broad exploration.
+- Batch related searches. When a material uncertainty cannot be resolved from available evidence, return the relevant `question`, `blocked`, or `redirect` result.
 - Return `redirect` only when a prerequisite or replacement slice is required for an honest contract. Draft that slice, update material roadmap/dependency state, keep it `pending`, and include a neutral evidence index.
 - Stop as soon as required branches are resolved or safely deferred. Optional polish and final completeness proof do not block readiness.
 
@@ -75,7 +75,7 @@ Use this bounded mode only when `prepare-next-slice` explicitly requests `prepar
 - Surface auto-answers in chat and in the artifact, but do not require user confirmation for them.
 - Ask the user only when evidence conflicts, the recommendation depends on unstated intent, or confidence in the recommended answer is low.
 - Sync the source file before each question or auto-continued branch so it remains the source of truth.
-- In chat, state `current node`, `auto-resolved`, `evidence`, `next question`, and `recommended answer` as applicable. Skip empty parts. Always include a recommended answer when asking.
+- When asking, explain the decision, relevant evidence and recommended answer. Summarize auto-resolved issues only when they affect the next decision.
 - If the user replies `lgtm`, treat that as accepting the most recent recommended answer unless they also include conflicting instructions.
 - Ask at most one question per message. If no question is needed, continue resolving the next highest-risk branch without stopping.
 - Choose the next branch dynamically by risk and dependency leverage. Use the checklist in [references/checklist.md](references/checklist.md) as coverage control except in bounded `prepare-review` mode.
